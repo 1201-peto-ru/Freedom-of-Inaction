@@ -90,6 +90,8 @@ export function registerUserRoutes(app: FastifyInstance) {
       targetId: params.id,
       ip: request.ip,
     });
+    // 都市内でも互いに見えなくなる（サーバー側で配信を止める）
+    await app.cityHub.refreshRelationsFor([me.id, params.id]);
     return reply.code(204).send();
   });
 
@@ -105,6 +107,7 @@ export function registerUserRoutes(app: FastifyInstance) {
       targetId: params.id,
       ip: request.ip,
     });
+    await app.cityHub.refreshRelationsFor([me.id, params.id]);
     return reply.code(204).send();
   });
 }

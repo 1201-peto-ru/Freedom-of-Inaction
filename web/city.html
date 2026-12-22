@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>無為の自由 — 共有3D都市</title>
+<link rel="stylesheet" href="/city/city.css">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene-canvas" aria-label="共有3D都市の画面"></canvas>
+
+<div id="loading" class="overlay">
+  <div class="loading-card">
+    <h1>無為の自由</h1>
+    <p id="loading-text">共有3D都市を準備しています…</p>
+    <p id="error-text" class="error" hidden></p>
+    <a id="back-link" class="back-link" href="/" hidden>ログイン画面へ戻る</a>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <header class="hud-top">
+    <div class="hud-badge">
+      <span id="hud-area">都市（外観）</span>
+      <span id="hud-shard" class="muted-light"></span>
+    </div>
+    <div class="hud-badge">
+      <span id="hud-phase">昼</span>
+      <span id="hud-switch" class="muted-light"></span>
+    </div>
+    <div class="hud-right">
+      <span id="hud-connection" class="muted-light"></span>
+      <button id="btn-warp" type="button" class="hud-button">ワープメニュー</button>
+      <a class="hud-button ghost" href="/">アカウント設定へ</a>
+    </div>
+  </header>
+
+  <div id="hud-online" class="hud-sub"></div>
+  <div id="hud-prompt" class="prompt" hidden></div>
+  <div id="hud-toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="crosshair" class="crosshair" hidden></div>
+
+  <div class="help desktop-only">
+    <strong>操作</strong>
+    WASD: 移動 ／ マウス: 視点（クリックで固定・Escで解除） ／ Space: ジャンプ ／ Shift: 走る ／ E: インタラクト ／ V: 視点切替 ／ M: ワープ
+  </div>
+  <div class="help touch-only">
+    左スティックで移動・右側ドラッグで視点。ボタンでジャンプ・インタラクト・視点切替・走る。
+  </div>
+
+  <div id="touch-controls" class="touch-only">
+    <div id="joystick" aria-label="移動スティック">
+      <div id="joystick-knob"></div>
+    </div>
+    <div class="touch-buttons">
+      <button id="btn-view" type="button" class="round-btn">視点</button>
+      <button id="btn-run" type="button" class="round-btn">走る</button>
+      <button id="btn-jump" type="button" class="round-btn primary">ジャンプ</button>
+      <button id="btn-interact" type="button" class="round-btn accent">操作</button>
+    </div>
+  </div>
+</div>
+
+<div id="fade" class="fade"></div>
+
+<div id="warp-menu" class="modal" hidden>
+  <div class="modal-card">
+    <h2>ワープメニュー</h2>
+    <div id="warp-list"></div>
+    <div class="modal-actions">
+      <button id="warp-close" type="button" class="secondary">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="store-panel" class="modal" hidden>
+  <div class="modal-card">
+    <h2 id="store-name">店舗</h2>
+    <p id="store-desc"></p>
+    <p class="muted" id="store-note">購入は第9段階（ショッピングモール・ポイント）で対応します。</p>
+    <div class="modal-actions">
+      <button id="store-close" type="button" class="secondary">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/city/main.js"></script>
+</body>
+</html>

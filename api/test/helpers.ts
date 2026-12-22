@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,14 +41,41 @@ export function testConfig(): Config {
   } as NodeJS.ProcessEnv);
 }
 
-export async function createTestApp(): Promise<{ app: FastifyInstance; pool: Pool }> {
+export async function createTestApp(now?: () => number): Promise<{ app: FastifyInstance; pool: Pool }> {
   const pool = createPool(TEST_DB);
   const config = testConfig();
-  const app = await buildApp({ config, pool });
+  const app = await buildApp({ config, pool, now });
   return { app, pool };
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+/** パスワード登録を通さずに、テスト用のユーザーと有効なセッションを直接作る（WebSocket テスト用） */
+export async function makeUserWithSession(
+  pool: Pool,
+  handle: string,
+  opts: { presenceVisibility?: 'public' | 'friends' | 'self'; avatar?: Record<string, unknown> } = {},
+): Promise<{ userId: string; token: string; cookie: string }> {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO users (email, handle, display_name, email_verified_at, presence_visibility, avatar)
+     VALUES ($1, $2, $3, now(), $4, $5) RETURNING id`,
+    [
+      `${handle}@example.com`,
+      handle,
+      handle,
+      opts.presenceVisibility ?? 'public',
+      JSON.stringify(opts.avatar ?? {}),
+    ],
+  );
+  const userId = rows[0]!.id;
+  const token = randomBytes(24).toString('base64url');
+  const hash = createHash('sha256').update(token).digest();
+  await pool.query(
+    `INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 day')`,
+    [userId, hash],
+  );
+  return { userId, token, cookie: `sid=${token}` };
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 export class TestClient {
   cookies = new Map<string, string>();

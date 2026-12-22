@@ -62,6 +62,7 @@ function renderAuth() {
     form.profileVisibility.value = me.profileVisibility;
     form.presenceVisibility.value = me.presenceVisibility;
     loadFriends();
+    loadCatalog();
   }
 }
 
@@ -140,6 +141,44 @@ async function loadFriends() {
   }
   if (!data.outgoing.length) outgoing.append(el('li', { className: 'muted', textContent: 'ありません' }));
 }
+
+let avatarCatalog = null;
+
+async function loadCatalog() {
+  try {
+    const { data } = await api('GET', '/api/v1/world/catalog');
+    avatarCatalog = data;
+    for (const slot of ['hair', 'outfit', 'color', 'accessory']) {
+      const select = document.getElementById(`avatar-${slot}`);
+      select.textContent = '';
+      for (const item of data.items.filter((i) => i.kind === slot)) {
+        const option = el('option', {
+          value: item.assetKey,
+          textContent: item.owned ? item.name : `${item.name}（未購入・第9段階）`,
+        });
+        if (!item.owned) option.disabled = true;
+        select.append(option);
+      }
+      select.value = data.avatar[slot];
+    }
+  } catch { /* カタログが取れなくても他の機能は使える */ }
+}
+
+document.getElementById('avatar-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  try {
+    const { data } = await api('PUT', '/api/v1/avatar', {
+      hair: form.hair.value,
+      outfit: form.outfit.value,
+      color: form.color.value,
+      accessory: form.accessory.value,
+    });
+    me.avatar = data.avatar;
+    showMessage('アバターを保存しました');
+    loadCatalog();
+  } catch (e) { showMessage(e.message); }
+});
 
 document.getElementById('login-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();

@@ -61,3 +61,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1px solid var(--line); padding: 0.35rem 0.7rem; border-radius: 4px;
 }
 @media (max-width: 560px) { .site-header h1 { font-size: 1.5rem; } }
+
+.city-link {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--accent-fill);
+  padding: 0.55rem 1.1rem;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.city-link:hover { filter: brightness(0.96); }

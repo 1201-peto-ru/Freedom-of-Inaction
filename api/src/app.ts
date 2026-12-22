@@ -3,12 +3,15 @@ import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import type { Pool } from './db.js';
 import { HttpError, forbidden, unauthorized } from './errors.js';
 import { safeEqual } from './lib/compare.js';
+import { normalizeAvatar } from './city/avatar.js';
+import { CityHub } from './city/hub.js';
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, findSessionUser } from './lib/session.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerFriendRoutes } from './routes/friends.js';
@@ -16,12 +19,14 @@ import { registerHealthRoutes } from './routes/health.js';
 import { registerMeRoutes } from './routes/me.js';
 import { registerOAuthRoutes } from './routes/oauth.js';
 import { registerUserRoutes } from './routes/users.js';
+import { registerWorldRoutes } from './routes/world.js';
 import type { UserRow } from './types.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
     config: Config;
     pool: Pool;
+    cityHub: CityHub;
     requireUser: (request: FastifyRequest) => UserRow;
   }
   interface FastifyRequest {
@@ -38,9 +43,11 @@ export interface BuildAppOptions {
   config: Config;
   pool: Pool;
   webRoot?: string;
+  /** 現在時刻（テストで差し替え可能） */
+  now?: () => number;
 }
 
-export async function buildApp({ config, pool, webRoot }: BuildAppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, pool, webRoot, now }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.NODE_ENV === 'development' ? 'info' : 'warn' },
     trustProxy: config.TRUST_PROXY,
@@ -49,6 +56,8 @@ export async function buildApp({ config, pool, webRoot }: BuildAppOptions): Prom
 
   app.decorate('config', config);
   app.decorate('pool', pool);
+  const cityHub = new CityHub({ pool, now });
+  app.decorate('cityHub', cityHub);
   app.decorateRequest('user', null);
   app.decorate('requireUser', (request: FastifyRequest): UserRow => {
     if (!request.user) throw unauthorized();
@@ -57,6 +66,7 @@ export async function buildApp({ config, pool, webRoot }: BuildAppOptions): Prom
 
   await app.register(cookie);
   await app.register(formbody);
+  await app.register(websocket, { options: { maxPayload: 2048 } });
   await app.register(rateLimit, {
     global: true,
     max: config.RATE_LIMIT_MAX,
@@ -127,12 +137,36 @@ export async function buildApp({ config, pool, webRoot }: BuildAppOptions): Prom
     return reply.code(404).type('text/plain; charset=utf-8').send('見つかりません');
   });
 
+  app.addHook('onReady', async () => {
+    cityHub.start();
+  });
+  app.addHook('onClose', async () => {
+    cityHub.close();
+  });
+
+  // 都市のリアルタイム接続（位置・アバター・昼夜）。ログインが必要。
+  app.get('/ws/city', { websocket: true, config: { rateLimit: false } }, (socket, request) => {
+    const user = request.user;
+    if (!user) {
+      socket.close(4401, 'unauthorized');
+      return;
+    }
+    cityHub.handleConnection(socket, {
+      id: user.id,
+      handle: user.handle,
+      displayName: user.display_name,
+      avatar: normalizeAvatar(user.avatar),
+      presenceVisibility: user.presence_visibility,
+    });
+  });
+
   registerHealthRoutes(app);
   registerAuthRoutes(app);
   registerOAuthRoutes(app);
   registerMeRoutes(app);
   registerUserRoutes(app);
   registerFriendRoutes(app);
+  registerWorldRoutes(app);
 
   if (webRoot) {
     await app.register(fastifyStatic, {

@@ -40,6 +40,24 @@
 
   <section id="app-section" hidden>
     <div class="panel">
+      <h2>共有3D都市</h2>
+      <p class="muted">都市を歩き、モール・開発センター・中央広場・学習センター・運営本部に入れます。昼と夕方は1時間ごとに全員同じ空に切り替わります。ほかの人に見えるのは、お互いが公開範囲「全員」またはフレンドのときです（初期値は「フレンド」で、下のプロフィールの公開範囲から変えられます）。</p>
+      <p><a class="city-link" href="/city.html">3D都市に入る →</a></p>
+    </div>
+
+    <div class="panel">
+      <h2>アバター</h2>
+      <p class="muted">都市で他の人に見える姿です（髪型・服装・色・小物）。有料のパーツは第9段階のショッピングモールで購入できます。</p>
+      <form id="avatar-form">
+        <label>髪型 <select name="hair" id="avatar-hair"></select></label>
+        <label>服装 <select name="outfit" id="avatar-outfit"></select></label>
+        <label>色 <select name="color" id="avatar-color"></select></label>
+        <label>小物 <select name="accessory" id="avatar-accessory"></select></label>
+        <button type="submit">アバターを保存</button>
+      </form>
+    </div>
+
+    <div class="panel">
       <h2>プロフィール</h2>
       <p class="muted">ユーザー名: <strong id="me-handle"></strong></p>
       <form id="profile-form">

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { badRequest } from '../errors.js';
+import { resolveAvatar } from '../city/avatar.js';
 import { writeAudit } from '../lib/audit.js';
 import { toSelf, type UserRow } from '../types.js';
 
@@ -36,10 +36,8 @@ export function registerMeRoutes(app: FastifyInstance) {
     if (input.bio !== undefined) push('bio', input.bio);
     if (input.skills !== undefined) push('skills', input.skills);
     if (input.avatar !== undefined) {
-      if (JSON.stringify(input.avatar).length > 2000) {
-        throw badRequest('avatar_too_large', 'アバターの設定が大きすぎます');
-      }
-      push('avatar', JSON.stringify(input.avatar));
+      const avatar = await resolveAvatar(app.pool, me.id, input.avatar, me.avatar);
+      push('avatar', JSON.stringify(avatar));
     }
     if (input.profileVisibility !== undefined) push('profile_visibility', input.profileVisibility);
     if (input.presenceVisibility !== undefined) push('presence_visibility', input.presenceVisibility);
@@ -60,6 +58,9 @@ export function registerMeRoutes(app: FastifyInstance) {
       ip: request.ip,
       metadata: { fields: Object.keys(input) },
     });
+    if (input.presenceVisibility !== undefined || input.profileVisibility !== undefined) {
+      await app.cityHub.refreshRelationsFor([me.id]);
+    }
     return { user: toSelf(updated) };
   });
 }

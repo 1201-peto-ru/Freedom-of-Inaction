@@ -104,6 +104,7 @@ export function registerFriendRoutes(app: FastifyInstance) {
         ip: request.ip,
         metadata: { via: 'request', userId: target.id },
       });
+      await app.cityHub.refreshRelationsFor([me.id, target.id]);
       return reply.code(200).send({ id: row.id, status: 'accepted' });
     }
 
@@ -153,6 +154,7 @@ export function registerFriendRoutes(app: FastifyInstance) {
       ip: request.ip,
       metadata: { userId: updated.requester_id },
     });
+    await app.cityHub.refreshRelationsFor([me.id, updated.requester_id]);
     return { id: params.id, status: 'accepted' };
   });
 
@@ -161,13 +163,14 @@ export function registerFriendRoutes(app: FastifyInstance) {
     const params = request.params as { id: string };
     if (!idSchema.safeParse(params.id).success) throw notFound();
 
-    const { rows } = await app.pool.query<{ id: string }>(
+    const { rows } = await app.pool.query<{ id: string; requester_id: string; addressee_id: string }>(
       `DELETE FROM friendships
         WHERE id = $1 AND (requester_id = $2 OR addressee_id = $2)
-        RETURNING id`,
+        RETURNING id, requester_id, addressee_id`,
       [params.id, me.id],
     );
-    if (!rows[0]) throw notFound('フレンド関係が見つかりません');
+    const removed = rows[0];
+    if (!removed) throw notFound('フレンド関係が見つかりません');
     await writeAudit(app.pool, {
       actorId: me.id,
       action: 'friend.remove',
@@ -175,6 +178,7 @@ export function registerFriendRoutes(app: FastifyInstance) {
       targetId: params.id,
       ip: request.ip,
     });
+    await app.cityHub.refreshRelationsFor([removed.requester_id, removed.addressee_id]);
     return reply.code(204).send();
   });
 }
