@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>無為の自由 全体設計書</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ground: #EEF2F4;
+  --surface: #F8FAFB;
+  --ink: #12212E;
+  --muted: #4F6272;
+  --line: #D3DCE2;
+  --line-strong: #B4C3CD;
+  --accent: #9A5B00;
+  --accent-fill: #E3A21A;
+  --accent-soft: #FBF4E4;
+  --accent-line: #E7D3A8;
+  --display: "Zen Old Mincho", "Noto Serif JP", "Hiragino Mincho ProN", serif;
+  --body: "Zen Kaku Gothic New", "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.875rem;
+  --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --step-1: clamp(1.2rem, 1.1rem + 0.4vw, 1.375rem);
+  --step-2: clamp(1.45rem, 1.25rem + 0.9vw, 1.9rem);
+  --step-3: clamp(3.2rem, 2.2rem + 5vw, 5.6rem);
+  --space: clamp(1.5rem, 1rem + 2vw, 3rem);
+  --radius: 6px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: var(--step-0)/1.85 var(--body);
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+::selection { background: var(--accent-fill); color: var(--ink); }
+
+/* ---------- hero ---------- */
+.hero { padding-bottom: 1.5rem; }
+.sky {
+  height: clamp(110px, 17vw, 190px);
+  background: linear-gradient(100deg,
+    #6F9BBE 0%, #9DC1D7 20%, #C9D6DA 36%,
+    #F0D2A4 52%, #E39E5F 66%, #C0663F 82%, #5A4A63 100%);
+  position: relative;
+}
+.sky::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
+  background: linear-gradient(180deg, rgba(238,242,244,0) 0%, var(--ground) 100%);
+}
+.hero-inner { padding: 1.25rem clamp(1.25rem, 4vw, 4rem) 0; max-width: 1180px; margin: 0 auto; }
+.phases {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+  font-size: var(--step--1); color: var(--muted);
+  margin-bottom: 2.2rem;
+}
+.phases .chip {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-weight: 500; color: var(--ink);
+}
+.phases .chip::before {
+  content: ""; width: 10px; height: 10px; border-radius: 50%;
+}
+.phases .day::before { background: #7FA9C7; }
+.phases .dusk::before { background: #D9804A; }
+h1 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--step-3);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  margin: 0 0 0.6rem;
+  text-wrap: balance;
+}
+.en {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  margin: 0 0 1.6rem;
+}
+.lead {
+  font-size: var(--step-1);
+  line-height: 1.75;
+  max-width: 34em;
+  margin: 0 0 2rem;
+  color: var(--ink);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 2rem;
+  margin: 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px solid var(--line-strong);
+  max-width: 900px;
+}
+.facts div { padding: 0.6rem 0; }
+.facts dt { font-size: var(--step--1); color: var(--muted); margin: 0; }
+.facts dd { margin: 0.1rem 0 0; font-weight: 500; }
+
+/* ---------- layout ---------- */
+.layout {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1.25rem, 4vw, 4rem) 5rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+}
+@media (min-width: 1040px) {
+  .layout { grid-template-columns: 220px minmax(0, 780px); gap: 4.5rem; }
+  .toc { position: sticky; top: 1.5rem; align-self: start; }
+}
+.toc {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 0.9rem;
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+.toc h2 {
+  font-family: var(--body); font-size: var(--step--1); font-weight: 700;
+  margin: 0 0 0.8rem; border: 0; padding: 0; letter-spacing: 0;
+}
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.toc a { color: var(--ink); text-decoration: none; display: flex; gap: 0.6rem; align-items: baseline; }
+.toc a:hover { color: var(--accent); }
+.toc .n { font-family: var(--mono); font-size: 0.72rem; color: var(--accent); min-width: 1.3em; }
+
+main { min-width: 0; }
+section { padding-top: 0.5rem; margin-bottom: 4rem; }
+h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  margin: 0 0 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-strong);
+  display: flex; align-items: baseline; gap: 0.8rem;
+  text-wrap: balance;
+}
+h2 .num { font-family: var(--mono); font-weight: 400; font-size: 0.72rem; color: var(--accent); letter-spacing: 0.05em; }
+h3 {
+  font-family: var(--body);
+  font-size: var(--step-1); font-weight: 700; line-height: 1.5;
+  margin: 2.4rem 0 0.7rem;
+}
+h4 { font-size: 1rem; font-weight: 700; margin: 1.6rem 0 0.4rem; }
+p { margin: 0 0 1rem; max-width: 68ch; text-wrap: pretty; }
+ul, ol { margin: 0 0 1.1rem; padding-left: 1.4rem; max-width: 68ch; }
+li { margin-bottom: 0.35rem; }
+li::marker { color: var(--accent); }
+strong { font-weight: 700; }
+code {
+  font-family: var(--mono); font-size: 0.86em;
+  background: #E2EAEF; padding: 0.08em 0.35em; border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+pre {
+  font-family: var(--mono); font-size: 0.8rem; line-height: 1.65;
+  background: #16242F; color: #DCE6EC;
+  padding: 1.1rem 1.2rem; border-radius: var(--radius);
+  overflow-x: auto; margin: 0 0 1.2rem;
+  -webkit-overflow-scrolling: touch;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
+
+.lead-in { color: var(--muted); max-width: 66ch; margin-bottom: 1.4rem; }
+.muted { color: var(--muted); }
+.small { font-size: var(--step--1); }
+
+/* principles */
+.principles { list-style: none; padding: 0; margin: 0 0 1.6rem; counter-reset: p; max-width: none; }
+.principles li {
+  counter-increment: p;
+  display: grid; grid-template-columns: 2.6rem 1fr; gap: 0 0.5rem;
+  padding: 1rem 0; border-top: 1px solid var(--line);
+  margin: 0;
+}
+.principles li:last-child { border-bottom: 1px solid var(--line); }
+.principles li::before {
+  content: "0" counter(p);
+  font-family: var(--mono); font-size: 0.78rem; color: var(--accent); padding-top: 0.35rem;
+}
+.principles b { display: block; font-size: 1.05rem; margin-bottom: 0.15rem; }
+.principles span { color: var(--muted); }
+
+/* callout */
+.callout {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.3rem;
+  margin: 1.4rem 0 1.6rem;
+  max-width: 68ch;
+}
+.callout b { display: block; margin-bottom: 0.2rem; }
+.callout p { margin: 0; }
+.callout p + p { margin-top: 0.5rem; }
+
+/* architecture diagram */
+.arch { display: grid; gap: 0.55rem; margin: 1.4rem 0 1.2rem; }
+.tier {
+  display: grid;
+  grid-template-columns: 6.4rem 1fr;
+  gap: 0.8rem;
+  align-items: stretch;
+}
+.tier-label {
+  font-size: 0.8rem; color: var(--muted); font-weight: 500;
+  display: flex; align-items: center;
+  border-top: 1px solid var(--line-strong); padding-top: 0.6rem;
+}
+.tier-nodes {
+  display: flex; flex-wrap: wrap; gap: 0.5rem;
+  border-top: 1px solid var(--line-strong); padding: 0.55rem 0 0.35rem;
+}
+.node {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.8rem;
+  font-size: 0.9rem; line-height: 1.5;
+}
+.node em { display: block; font-style: normal; font-size: 0.75rem; color: var(--muted); }
+.node.core { border-color: var(--accent); background: #FDF8EC; }
+.node.core em { color: var(--accent); }
+.arrow {
+  margin-left: 7.2rem; color: var(--muted); font-size: 0.8rem;
+  display: flex; align-items: center; gap: 0.4rem;
+}
+.arrow::before { content: "↓"; color: var(--accent); font-size: 0.9rem; }
+@media (max-width: 560px) {
+  .tier { grid-template-columns: 1fr; gap: 0.2rem; }
+  .tier-label { border-top: 1px solid var(--line-strong); padding-top: 0.5rem; }
+  .tier-nodes { border-top: 0; padding-top: 0; }
+  .arrow { margin-left: 0.2rem; }
+}
+
+/* tables */
+.table-wrap { overflow-x: auto; margin: 1rem 0 1.6rem; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; line-height: 1.6; min-width: 520px; }
+th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { border-bottom: 1px solid var(--line-strong); font-weight: 700; white-space: nowrap; }
+tbody tr:first-child td { border-top: 0; }
+td.yes { color: var(--accent); font-weight: 700; }
+td.no { color: var(--muted); }
+
+.db dd, p, li, .node, .tier-nodes, td { overflow-wrap: anywhere; }
+
+@media (min-width: 641px) {
+  table.stack td:first-child { white-space: nowrap; }
+}
+
+@media (max-width: 640px) {
+  table.stack { min-width: 0; }
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { padding: 0.7rem 0; border-bottom: 1px solid var(--line-strong); }
+  table.stack tr:first-child { border-top: 1px solid var(--line-strong); }
+  table.stack td { border: 0; padding: 0.1rem 0; display: flex; gap: 0.6rem; align-items: baseline; }
+  table.stack td::before {
+    content: attr(data-label);
+    flex: 0 0 6.5rem; font-size: 0.75rem; color: var(--muted);
+  }
+  table.stack td:first-child { font-weight: 700; }
+  table.stack td:first-child::before { display: none; }
+}
+
+/* db entries */
+.db-group { margin: 1.6rem 0 0.4rem; font-size: 0.8rem; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
+.db { margin: 0 0 1rem; border-top: 1px solid var(--line); }
+.db div {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.db dt { margin: 0; }
+.db dt code { background: none; padding: 0; font-weight: 600; font-size: 0.84rem; color: var(--ink); }
+.db dd { margin: 0; font-size: 0.88rem; line-height: 1.65; color: var(--muted); }
+.db dd b { color: var(--ink); font-weight: 500; }
+@media (max-width: 620px) {
+  .db div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+}
+
+details {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 0 1rem;
+  background: var(--surface);
+  margin: 1.2rem 0 1.6rem;
+}
+summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 500;
+  font-size: 0.95rem;
+  list-style-position: inside;
+}
+details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 0.8rem; }
+details pre { margin-bottom: 1rem; }
+
+/* flow */
+.flow { counter-reset: f; list-style: none; padding: 0; margin: 1rem 0 1.4rem; max-width: 68ch; }
+.flow li {
+  counter-increment: f;
+  position: relative;
+  padding: 0.55rem 0 0.55rem 2.2rem;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.flow li::before {
+  content: counter(f);
+  position: absolute; left: 0; top: 0.9rem;
+  font-family: var(--mono); font-size: 0.78rem; color: var(--accent);
+}
+.flow li:first-child { border-top: 1px solid var(--line); }
+
+/* security list */
+.sec { list-style: none; padding: 0; margin: 0 0 1rem; max-width: 68ch; }
+.sec li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.sec li:first-child { border-top: 1px solid var(--line); }
+.sec b { display: block; margin-bottom: 0.1rem; }
+.sec span { color: var(--muted); font-size: 0.95rem; }
+
+/* setup blocks */
+.setup { margin: 1.5rem 0; max-width: 68ch; }
+.setup h3 { margin-top: 2rem; }
+.setup ol { margin-bottom: 0.6rem; }
+.tag {
+  display: inline-block; font-size: 0.72rem; font-weight: 500;
+  border: 1px solid var(--accent-line); color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 99px; padding: 0.05rem 0.55rem; margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+.status {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.05rem 0.55rem;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.st-next { background: var(--accent-fill); color: var(--ink); }
+.st-todo { background: #DCE5EA; color: var(--muted); }
+
+footer {
+  border-top: 1px solid var(--line-strong);
+  max-width: 1180px; margin: 0 auto;
+  padding: 1.5rem clamp(1.25rem, 4vw, 4rem) 3rem;
+  font-size: var(--step--1); color: var(--muted);
+}
+footer p { max-width: 68ch; }
+
+.reveal { animation: reveal 0.9s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes reveal { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { animation: none; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="sky" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <div class="phases reveal" style="--i:0">
+      <span class="chip day">昼</span>
+      <span class="chip dusk">夕方</span>
+      <span>1時間ごとに交互へ切り替え、全ユーザーで同期</span>
+    </div>
+    <h1 class="reveal" style="--i:1">無為の自由</h1>
+    <p class="en reveal" style="--i:2">Freedom of Inaction — 全体設計書</p>
+    <p class="lead reveal" style="--i:3">一つの共有3D都市に集まり、各自の専用ブースでAIも使いながら作り、提出後の検査と接続統合をシステムが支える共同開発サービス。</p>
+    <dl class="facts reveal" style="--i:4">
+      <div><dt>利用環境</dt><dd>PC・スマートフォンのブラウザ</dd></div>
+      <div><dt>都市の施設</dt><dd>5施設（モール・開発センター・広場・学習・運営）</dd></div>
+      <div><dt>開発の軸</dt><dd>担当領域ごとの個人専用開発空間</dd></div>
+      <div><dt>この文書の範囲</dt><dd>全体設計・DB・サーバー・セキュリティ・段階計画</dd></div>
+    </dl>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="目次">
+    <h2>目次</h2>
+    <ol>
+      <li><a href="#s1"><span class="n">01</span>サービスの中核</a></li>
+      <li><a href="#s2"><span class="n">02</span>全体アーキテクチャ</a></li>
+      <li><a href="#s3"><span class="n">03</span>3D仮想都市</a></li>
+      <li><a href="#s4"><span class="n">04</span>個人専用仮想開発空間</a></li>
+      <li><a href="#s5"><span class="n">05</span>データベース構造</a></li>
+      <li><a href="#s6"><span class="n">06</span>サーバー構成と運用</a></li>
+      <li><a href="#s7"><span class="n">07</span>セキュリティ設計</a></li>
+      <li><a href="#s8"><span class="n">08</span>開発の進め方（10段階）</a></li>
+      <li><a href="#s9"><span class="n">09</span>外部サービスの設定ガイド</a></li>
+      <li><a href="#s10"><span class="n">10</span>第1段階で作るもの</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+<section id="s1">
+  <h2><span class="num">01</span>サービスの中核</h2>
+  <p class="lead-in">仕様のうち、設計の形を決めるのは次の3つです。すべての判断は「個人専用の開発空間」を中心に置いて行います。</p>
+  <ol class="principles">
+    <li><div><b>共有の3D都市で人が集まる</b><span>全ユーザー共通の街を歩き、フレンドと出会い、施設（開発センター・モール・広場など）から関わる。</span></div></li>
+    <li><div><b>個人専用空間で、AIも使いながら作る</b><span>プロジェクトのメンバーは、担当するページ・場所ごとに自分のブースを持ち、そこだけで編集・プレビュー・提出する。</span></div></li>
+    <li><div><b>提出後の検査と接続統合をシステムが支える</b><span>提出物は自動で検査・動作テストされ、問題は担当者へ返り、応答がなければ接続部分だけの修正案が隔離テスト付きで用意される。</span></div></li>
+  </ol>
+  <div class="callout">
+    <b>設計上の帰結：「担当領域（area）」が最小単位</b>
+    <p>1ページ（または1つの画面・場所）＝1担当領域＝1担当者。下書きは担当者本人だけが編集でき、提出はスナップショットとして記録し、チームの完成版に反映されるのは統合が承認されたものだけです。この単位があるから、同時編集の禁止・修正依頼・履歴と復元・リーダーの状況把握がすべて同じ仕組みの上で成立します。</p>
+  </div>
+</section>
+
+<section id="s2">
+  <h2><span class="num">02</span>全体アーキテクチャ</h2>
+  <p class="lead-in">ブラウザだけで完結させず、API・リアルタイム通信・DB・ファイル保存・隔離実行を別々の責務として持ちます。GitHubではソースを管理し、実行するサーバーは別に用意します。</p>
+
+  <div class="arch" role="img" aria-label="システム構成図：クライアント、エッジ、アプリ、データ、隔離実行の5層">
+    <div class="tier">
+      <div class="tier-label">クライアント</div>
+      <div class="tier-nodes">
+        <span class="node">PC ブラウザ<em>Three.js / React</em></span>
+        <span class="node">スマホ ブラウザ<em>Three.js / React（タッチ操作）</em></span>
+      </div>
+    </div>
+    <div class="arrow">HTTPS / WSS</div>
+    <div class="tier">
+      <div class="tier-label">エッジ</div>
+      <div class="tier-nodes">
+        <span class="node">CDN・WAF・HTTPS 終端<em>TLS、レート制限の一次防御、静的配信</em></span>
+      </div>
+    </div>
+    <div class="arrow">内部ネットワーク</div>
+    <div class="tier">
+      <div class="tier-label">アプリ</div>
+      <div class="tier-nodes">
+        <span class="node core">API サーバー<em>REST /api/v1 ＋ WebSocket（同期・チャット・通話のシグナリング）</em></span>
+        <span class="node">ワーカー<em>検査キュー・通知・期限ジョブ</em></span>
+        <span class="node">AI ゲートウェイ<em>サーバー側からのみ呼ぶ</em></span>
+      </div>
+    </div>
+    <div class="arrow">読み書き</div>
+    <div class="tier">
+      <div class="tier-label">データ</div>
+      <div class="tier-nodes">
+        <span class="node">PostgreSQL<em>正本のデータベース</em></span>
+        <span class="node">Redis<em>セッション・レート制限・ジョブ待ち行列・在城市況</em></span>
+        <span class="node">S3 互換ストレージ<em>コード・提出物・納品ZIP・アセット</em></span>
+      </div>
+    </div>
+    <div class="arrow">別ホスト・ネットワーク遮断</div>
+    <div class="tier">
+      <div class="tier-label">隔離実行</div>
+      <div class="tier-nodes">
+        <span class="node">サンドボックスランナー<em>gVisor コンテナ / マイクロVM。ユーザーコードはここでだけ動く</em></span>
+      </div>
+    </div>
+  </div>
+
+  <h3>コンポーネントの責務</h3>
+  <ul>
+    <li><b>Web クライアント</b> — 3D都市（Three.js）、開発空間のエディタとプレビュー、管理画面。画面の状態は API から取得し、認可の判断はしない（表示の制御だけ）。</li>
+    <li><b>API サーバー</b> — 認証・認可・業務ルール（プロジェクト、担当領域、提出、報酬計算、評価）。REST を中心に、リアルタイム系は WebSocket。状態を持たないので横に増やせる。</li>
+    <li><b>ワーカー</b> — 時間で動く処理を担当：1時間応答なしのエスカレーション、3日・2日の未ログイン通知と削除、48時間の復帰投票締切、納品確認3日、30日保証期間の終了、通知送信、検査の実行指示。</li>
+    <li><b>AI ゲートウェイ</b> — コード生成支援・コード検査・接続仕様の照合・接続部分の差分案・遅延分析を、外部AI APIの差し替え可能な形でまとめる。リクエストと結果は監査用に保存する。</li>
+    <li><b>サンドボックスランナー</b> — 提出物・自動修正案・プレビューを、ネットワーク遮断・CPU/メモリ/時間/ディスク上限つきで実行する。結果（ログ・検査所見）だけを戻す。</li>
+    <li><b>決済レイヤー</b> — 初期はテスト用のモック決済で、注文と状態遷移の形だけを用意する。実決済は事業者規約・年齢制限・本人確認・法令の確認が済むまで実装しない。</li>
+  </ul>
+  <p class="muted small">音声通話と画面共有はプロジェクトのメンバー専用で、WebRTC を使い、API サーバーは接続の仲介（シグナリング）と参加権限の確認だけを行う。</p>
+</section>
+
+<section id="s3">
+  <h2><span class="num">03</span>3D仮想都市</h2>
+  <p class="lead-in">参考画像のトーン（ガラス張りの高層ビル、広い歩道、緑地、中央広場）を基準に、現実の都市に近い落ち着いた近未来で設計します。過度にSF的な装飾は入れません。</p>
+  <h3>施設と内装</h3>
+  <ul>
+    <li>全ユーザー共通の1つの外観マップに、<b>ショッピングモール、開発センター、中央広場、学習センター、運営本部</b>を配置。外観から自動ドアで入ると、施設ごとに別の内装シーンへ切り替わる。</li>
+    <li>内装は施設ごとに別の設計（色・素材・間取り）を与え、同じ館内表現を流用しない。モールは店舗ごとに別デザイン。</li>
+    <li>施設の入口には、ワープメニュー（施設へ移動）とエレベーター・階段を用意。自動ドアは近接で開く。</li>
+  </ul>
+  <h3>操作と視点</h3>
+  <ul>
+    <li>三人称・一人称を切り替え可能。キーボード＋マウス（WASD・視点回転・ジャンプ・インタラクト）。</li>
+    <li>スマートフォンは画面左に移動スティック、右に視点ドラッグ、ボタンで視点切替・ジャンプ・インタラクト。</li>
+    <li>他ユーザーには名前とアバター（髪型・服装・色）が表示される。アバターはアカウント設定とショッピングモールで購入したアイテムから構成する。</li>
+  </ul>
+  <h3>昼夜・季節の同期</h3>
+  <ul>
+    <li>昼夜はサーバー時刻から決まる（1時間ごとに昼と夕方を交互に切り替え）。クライアントは接続時と切り替わり通知で状態を受け取るため、全ユーザーで同じ空になる。</li>
+    <li>季節イベントは運営が期間を設定して開催し、外観・内装の装飾と配置物をイベント用に切り替える。</li>
+    <li>NPCは少数だけ配置し、名前に「NPC」の表示を付けて実ユーザーと明確に区別する。</li>
+  </ul>
+  <h3>負荷を抑える仕組み</h3>
+  <ul>
+    <li><b>距離</b> — 遠いアバターは詳細なモデルをやめ、簡易表現（遠景用モデル・表示の間引き）に切り替える。建物も距離で詳細度を落とす。</li>
+    <li><b>人口</b> — 同一エリアの表示人数と、サーバー側の同時接続数に上限を設け、超えたら別の部屋（シャード）に分ける。サーバー負荷に応じて上限を安全側に調整する。</li>
+    <li><b>通信用量</b> — 位置は一定間隔でまとめて送り、見えない範囲の更新は送らない。静止している相手には差分だけを送る。</li>
+  </ul>
+  <h3>都市内の交流</h3>
+  <ul>
+    <li>都市内のテキストチャットはフレンドとだけ行える（フレンド以外への一斉発言・個別メッセージは置かない）。</li>
+    <li>フレンドとの合流は相手の許可制。合流すると同じ場所へ移動する。</li>
+    <li>オンライン状態と現在地は、各自の公開設定（全員・フレンド・自分のみ）に従って表示する。</li>
+  </ul>
+</section>
+
+<section id="s4">
+  <h2><span class="num">04</span>個人専用仮想開発空間</h2>
+  <p class="lead-in">仕様のいちばん重要な部分です。メンバーはプロジェクトごとに専用のブースを持ち、担当するページ・場所の下書きをそこで作り、モニターでプレビューし、問題ないと判断したときだけ提出します。</p>
+
+  <h3>担当領域と権限</h3>
+  <ul>
+    <li>担当領域はプロジェクト作成時にページ・場所の単位で用意し、参加した順番に自分で選ぶ。<b>デザイン担当は最低2人</b>を必須にし、人数はサーバー側で検証する。</li>
+    <li>各担当領域には<b>実装機能の説明欄</b>を持つ（何を、どの入力に対して、どう動かすか）。</li>
+    <li>1つの担当領域の下書きを直接編集できるのは担当者本人だけ。他のメンバーは閲覧・コメント・修正提案ができ、リーダーは問題点を指摘できる。</li>
+    <li>同じ担当領域を2人が同時に編集できないよう、開いている間は編集ロック（期限つき）を取る。</li>
+  </ul>
+
+  <div class="table-wrap">
+    <table class="stack">
+      <thead>
+        <tr><th>できること</th><th>担当者</th><th>他のメンバー</th><th>リーダー</th></tr>
+      </thead>
+      <tbody>
+        <tr><td data-label="できること">閲覧・プレビュー</td><td class="yes" data-label="担当者">○</td><td class="yes" data-label="他のメンバー">○</td><td class="yes" data-label="リーダー">○</td></tr>
+        <tr><td data-label="できること">コメント・修正提案</td><td class="yes" data-label="担当者">○</td><td class="yes" data-label="他のメンバー">○</td><td class="yes" data-label="リーダー">○</td></tr>
+        <tr><td data-label="できること">問題点の指摘</td><td class="no" data-label="担当者">–</td><td class="no" data-label="他のメンバー">–</td><td class="yes" data-label="リーダー">○</td></tr>
+        <tr><td data-label="できること">下書きの直接編集</td><td class="yes" data-label="担当者">○</td><td class="no" data-label="他のメンバー">–</td><td class="no" data-label="リーダー">–</td></tr>
+        <tr><td data-label="できること">提出</td><td class="yes" data-label="担当者">○</td><td class="no" data-label="他のメンバー">–</td><td class="no" data-label="リーダー">–</td></tr>
+        <tr><td data-label="できること">統合の承認</td><td class="no" data-label="担当者">–</td><td class="no" data-label="他のメンバー">–</td><td class="yes" data-label="リーダー">○</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>提出から統合までの流れ</h3>
+  <ol class="flow">
+    <li>担当者が自分のブースで下書きを編集する（編集ロック中は他の人は書き換えられない）。</li>
+    <li>自分の空間でプレビューして動作を確認し、問題ないと判断したら「提出」を押す。</li>
+    <li>提出時にその時点のスナップショットが作られる。<b>提出前の下書きはチームの完成版に反映しない</b>。</li>
+    <li>システムがコード検査と、実際に動かすテスト（ページ間の接続、機能の競合、API、データの受け渡し、表示崩れ）を行う。</li>
+    <li>問題なし：合格（approved）。リーダーの承認を経て統合（integrated）し、完成版に反映する。</li>
+    <li>問題あり：担当者に修正箇所と修正案を提示する。担当者が承認してから修正される。</li>
+    <li>修正依頼から1時間応答がない：下のエスカレーションに進む。</li>
+    <li>エスカレーション：担当者とリーダーへ通知 → システムが他の担当者のコードと接続仕様を確認 → 接続部分に限定した差分案を作る → 隔離環境でテスト → 問題なければ統合候補にする。担当者のコード本体は上書きしない。</li>
+  </ol>
+
+  <div class="callout">
+    <b>不変条件</b>
+    <p>担当者のコード本体を、システムや他のメンバーが勝手に上書きすることはありません。変更はすべて新しい版として積み、いつでも過去の版に戻せます（復元機能）。統合候補も、リーダーの承認までは完成版に入りません。</p>
+  </div>
+
+  <h3>空間ものづくり（見た目）</h3>
+  <p>各ブースには作業机、コードを書く画面、プレビューを映すモニターを置き、モニターには自分の担当領域の現在の見た目が表示されます。他のメンバーのブースは互いの進み具合が分かる程度に表示し、中身は権限に従って開きます。</p>
+</section>
+
+<section id="s5">
+  <h2><span class="num">05</span>データベース構造</h2>
+  <p class="lead-in">PostgreSQL を使い、主キーは UUID、作成日時を全テーブルに持ちます。権限の判定は API 層で必ず行い、テーブル制約（一意制約・CHECK）で壊れた状態を防ぎます。以下は全テーブルの一覧です。</p>
+
+  <div class="db-group">A — アカウント・認証・交流</div>
+  <dl class="db">
+    <div><dt><code>users</code></dt><dd><b>id</b>, email, password_hash, email_verified_at, handle, display_name, bio, skills[], avatar（髪型・服・色）, profile_visibility（全員/フレンド/自分）, presence_visibility, status, last_login_at</dd></div>
+    <div><dt><code>oauth_accounts</code></dt><dd><b>id</b>, user_id, provider（google/apple/github/discord）, provider_user_id — (provider, provider_user_id) 一意</dd></div>
+    <div><dt><code>sessions</code></dt><dd><b>id</b>, user_id, token_hash, ip, user_agent, expires_at, revoked_at</dd></div>
+    <div><dt><code>friendships</code></dt><dd><b>id</b>, requester_id, addressee_id, status（pending/accepted）, responded_at — 申請・承認・解除（削除）</dd></div>
+    <div><dt><code>blocks</code></dt><dd><b>blocker_id + blocked_id</b>, created_at — ブロックは相手からの表示・連絡・合流を止める</dd></div>
+    <div><dt><code>avatar_items</code></dt><dd><b>id</b>, name, kind（hair/outfit/color/accessory）, price_points, asset_key</dd></div>
+    <div><dt><code>user_inventory</code></dt><dd><b>user_id + item_id</b>, equipped_at — 取得済みアイテムと装着状態</dd></div>
+    <div><dt><code>notifications</code></dt><dd><b>id</b>, user_id, kind, payload, read_at, created_at</dd></div>
+  </dl>
+
+  <div class="db-group">B — 都市・ポイント</div>
+  <dl class="db">
+    <div><dt><code>world_state</code></dt><dd><b>id</b>, season, active_event_id — 昼夜はサーバー時刻から算出し保存しない（全員で同じになる）</dd></div>
+    <div><dt><code>season_events</code></dt><dd><b>id</b>, title, starts_at, ends_at, config（装飾・配置の差分）</dd></div>
+    <div><dt><code>point_transactions</code></dt><dd><b>id</b>, user_id, amount, reason（login/event/project/mission/shop）, ref_id, balance_after — 残高は取引から計算し、付与は一度きりに制約</dd></div>
+    <div><dt><code>shop_stores</code></dt><dd><b>id</b>, name, kind（official/partner）, description, link_url, asset_key — 店舗ごとに別デザイン</dd></div>
+  </dl>
+
+  <div class="db-group">C — プロジェクト・チーム・担当領域</div>
+  <dl class="db">
+    <div><dt><code>projects</code></dt><dd><b>id</b>, owner_id（依頼者）, leader_id, title, kind（web/app/game2d/game3d）, visibility（公開/限定/非公開）, max_members（後から変更可）, status, description</dd></div>
+    <div><dt><code>project_members</code></dt><dd><b>id</b>, project_id, user_id, role（leader/member）, joined_at, status（active/left/left_inactive/return_pending）, last_seen_work_at — (project_id, user_id) 一意</dd></div>
+    <div><dt><code>join_requests</code></dt><dd><b>id</b>, project_id, user_id, message, status（pending/accepted/rejected）</dd></div>
+    <div><dt><code>project_tasks</code></dt><dd><b>id</b>, project_id, area_id, title, status（todo/doing/done）, assignee_id, updated_at — 進捗率と外部進捗ページの元データ</dd></div>
+    <div><dt><code>project_areas</code></dt><dd><b>id</b>, project_id, path, title, feature_note（実装機能の説明）, is_design, assignee_id, assign_order（参加順）, status（open/assigned/in_progress/submitted/needs_fix/approved/integrated/abandoned）</dd></div>
+    <div><dt><code>area_versions</code></dt><dd><b>id</b>, area_id, author_id, version_no, parent_version_id, files（保存先の一覧）, diff_summary, kind（draft/submitted/restored）— 変更履歴と復元の元</dd></div>
+    <div><dt><code>area_locks</code></dt><dd><b>area_id（一意）</b>, holder_id, expires_at — 同時編集の防止（期限つき）</dd></div>
+    <div><dt><code>area_comments</code></dt><dd><b>id</b>, area_id, author_id, body, kind（comment/suggestion/leader_issue）, target_ref, resolved_at</dd></div>
+  </dl>
+
+  <div class="db-group">D — 提出・検査・統合</div>
+  <dl class="db">
+    <div><dt><code>submissions</code></dt><dd><b>id</b>, area_id, version_id, submitted_by, submitted_at, state（queued/checking/passed/needs_fix/fix_overdue/approved/integrated/rejected）, merged_at</dd></div>
+    <div><dt><code>check_runs</code></dt><dd><b>id</b>, submission_id, kind（code_scan/runtime_test/integration）, status, findings, sandbox_run_id</dd></div>
+    <div><dt><code>fix_requests</code></dt><dd><b>id</b>, submission_id, assignee_id, sender（ai/leader/ops）, body, suggestion, due_at（提出＋1時間）, state（open/accepted/applied/expired/escalated）</dd></div>
+    <div><dt><code>auto_fix_proposals</code></dt><dd><b>id</b>, fix_request_id, scope（'connection_only'）, patch_ref, sandbox_run_id, state（proposed/verified/accepted/rejected）</dd></div>
+    <div><dt><code>sandbox_runs</code></dt><dd><b>id</b>, owner_type, owner_id, limits（cpu/memory/time/disk）, network（常に無効）, status, output_ref, started_at, ended_at</dd></div>
+  </dl>
+
+  <div class="db-group">E — 退出・復帰</div>
+  <dl class="db">
+    <div><dt><code>inactivity_notices</code></dt><dd><b>id</b>, project_id, user_id, kind（confirm/removal_warning）, sent_at, respond_due_at, responded_at, outcome（continued/removed）— 3日で確認、2日応答なしで削除</dd></div>
+    <div><dt><code>departure_records</code></dt><dd><b>id</b>, project_member_id, reason, visibility（'ops'固定）— 離脱理由は運営だけが見る</dd></div>
+    <div><dt><code>rejoin_requests</code></dt><dd><b>id</b>, project_id, user_id, starts_at, ends_at（48時間）, state（voting/approved/rejected/expired）</dd></div>
+    <div><dt><code>rejoin_votes</code></dt><dd><b>id</b>, request_id, voter_id, approve, voted_at — 現在のメンバーの3分の2以上で可決</dd></div>
+  </dl>
+
+  <div class="db-group">F — 制作依頼・報酬・納品・評価</div>
+  <dl class="db">
+    <div><dt><code>work_requests</code></dt><dd><b>id</b>, requester_id, title, body, kind, budget, deadline, source（board/center/ops_consult）, state — 3つの入口を1つのテーブルへ</dd></div>
+    <div><dt><code>reward_calculations</code></dt><dd><b>id</b>, project_id, factors（作業量・難易度・機能・品質・実作業時間・チーム貢献）, computed_amount, leader_bonus, final_amount, state（draft/pending_approval/confirmed/disputed）</dd></div>
+    <div><dt><code>reward_adjustments</code></dt><dd><b>id</b>, calculation_id, actor_id, delta, reason（必須）, kind（increase/decrease）, extra_budget_approved — 増額は追加予算の承認を通る</dd></div>
+    <div><dt><code>reward_disputes</code></dt><dd><b>id</b>, calculation_id, raised_by, body, state（open/answered/adjusted/payment_held）, requester_due_at（回答期限2日）</dd></div>
+    <div><dt><code>deliveries</code></dt><dd><b>id</b>, project_id, zip_ref, readme, delivered_at, review_due_at（＋3日）, state（pending_review/revision_requested/accepted/ops_notified）, ops_notified_at — 無回答は自動承認せず運営へ</dd></div>
+    <div><dt><code>delivery_fix_windows</code></dt><dd><b>id</b>, delivery_id, starts_at, ends_at（＋30日）, item, state — 納品後の無料修正の対象</dd></div>
+    <div><dt><code>ratings</code></dt><dd><b>id</b>, delivery_id, project_id, rater_id, stars（1〜5・必須）, comment（任意）— 制作実績の平均評価の元</dd></div>
+    <div><dt><code>progress_shares</code></dt><dd><b>id</b>, project_id, slug（一意）, password_hash, enabled, last_viewed_at — 外部進捗ページ。進捗は自動集計、コードと個人情報は対象外</dd></div>
+  </dl>
+
+  <div class="db-group">G — 運営・監査</div>
+  <dl class="db">
+    <div><dt><code>messages</code></dt><dd><b>id</b>, scope（city_friend/project）, ref_id, sender_id, body, created_at — 都市内はフレンド間のみ、プロジェクト内はメンバー専用</dd></div>
+    <div><dt><code>staff_roles</code></dt><dd><b>user_id + role</b>, granted_by — 運営（ops）のみがイベント開催・報酬調査などを行う</dd></div>
+    <div><dt><code>events</code></dt><dd><b>id</b>, title, starts_at, ends_at, body, created_by</dd></div>
+    <div><dt><code>improvement_proposals</code></dt><dd><b>id</b>, author_id, title, body, state（received/reviewing/adopted/rejected）, decided_by</dd></div>
+    <div><dt><code>proposal_votes</code></dt><dd><b>proposal_id + user_id</b>, created_at</dd></div>
+    <div><dt><code>reports</code></dt><dd><b>id</b>, reporter_id, target_type, target_id, reason, state（open/reviewing/closed）</dd></div>
+    <div><dt><code>audit_logs</code></dt><dd><b>id</b>, actor_id, action, target_type, target_id, ip, metadata, created_at — 追記のみ（更新・削除しない）</dd></div>
+  </dl>
+
+  <details>
+    <summary>第1段階で作る主要テーブルの定義（SQL）</summary>
+<pre><code>CREATE EXTENSION IF NOT EXISTS citext;
+
+CREATE TABLE users (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email              citext UNIQUE NOT NULL,
+  password_hash      text,                  -- OAuth のみのユーザーは NULL
+  email_verified_at  timestamptz,
+  handle             citext UNIQUE NOT NULL,
+  display_name       text NOT NULL,
+  bio                text NOT NULL DEFAULT '',
+  skills             text[] NOT NULL DEFAULT '{}',
+  avatar             jsonb NOT NULL DEFAULT '{}',   -- hair / outfit / colors
+  profile_visibility text NOT NULL DEFAULT 'public'
+                     CHECK (profile_visibility IN ('public','friends','self')),
+  presence_visibility text NOT NULL DEFAULT 'friends'
+                     CHECK (presence_visibility IN ('public','friends','self')),
+  status             text NOT NULL DEFAULT 'active'
+                     CHECK (status IN ('active','suspended','deleted')),
+  last_login_at      timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CHECK (password_hash IS NOT NULL OR email_verified_at IS NOT NULL)
+);
+
+CREATE TABLE oauth_accounts (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider         text NOT NULL
+                   CHECK (provider IN ('google','apple','github','discord')),
+  provider_user_id text NOT NULL,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, provider_user_id)
+);
+
+CREATE TABLE sessions (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash bytea NOT NULL UNIQUE,
+  ip         inet,
+  user_agent text,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE friendships (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  addressee_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status       text NOT NULL CHECK (status IN ('pending','accepted')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  responded_at timestamptz,
+  CHECK (requester_id &lt;&gt; addressee_id),
+  UNIQUE (requester_id, addressee_id)
+);
+
+CREATE TABLE blocks (
+  blocker_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id &lt;&gt; blocked_id)
+);
+
+CREATE TABLE audit_logs (
+  id          bigserial PRIMARY KEY,
+  actor_id    uuid REFERENCES users(id) ON DELETE SET NULL,
+  action      text NOT NULL,
+  target_type text,
+  target_id   text,
+  ip          inet,
+  metadata    jsonb NOT NULL DEFAULT '{}',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX audit_logs_actor_time ON audit_logs (actor_id, created_at DESC);</code></pre>
+  </details>
+</section>
+
+<section id="s6">
+  <h2><span class="num">06</span>サーバー構成と運用</h2>
+  <h3>リポジトリの分け方</h3>
+<pre><code>freedom-of-inaction/
+  web/       # 3D都市・開発空間・管理画面（React + Three.js + Vite）
+  api/       # REST / WebSocket サーバー（Node.js + TypeScript + Fastify）
+  worker/    # 検査・通知・期限ジョブ
+  runner/    # サンドボックス実行（隔離コンテナ）
+  db/        # マイグレーションと初回データ
+  docs/      # 設計書・運用手順</code></pre>
+  <h3>開発環境と本番環境</h3>
+  <ul>
+    <li>開発は 1 台の PC で <b>docker compose</b>：api・worker・postgres・redis・minio（S3互換）・runner をまとめて起動する。初めてでも <code>docker compose up</code> だけで動く状態を初期のゴールにする。</li>
+    <li>本番は、API とワーカーをコンテナとして hosting に置き、DB は管理型 PostgreSQL（または同じ構内の別コンテナ）、Redis は管理型か同一ネットワーク内、ファイルは S3 互換ストレージ、サンドボックスランナーは<b>API とは別のホスト</b>に置く。</li>
+    <li>デプロイは GitHub Actions で、テスト→イメージ作成→ステージング→本番の順。DB の変更はマイグレーションとしてリポジトリに残し、手作業で本番の DB を変更しない。</li>
+  </ul>
+  <h3>スケールの考え方</h3>
+  <ul>
+    <li>API は状態を持たないので、負荷が上がったら台数を増やす。WebSocket は都市の部屋（シャード）ごとに担当を決め、接続先を固定する。</li>
+    <li>都市の同時接続が増えたら、部屋の人数上限を下げて新しい部屋を足す。プロジェクトの人数上限は固定値を持たず、この余力に応じて作成・変更時に判定する。</li>
+    <li>DB は読み取りを増やす（リードレプリカ）前に、まず索引とクエリの見直し。ファイル配信はストレージの前段の CDN に任せる。</li>
+  </ul>
+  <h3>監視・バックアップ・復元</h3>
+  <ul>
+    <li>エラー監視（例：Sentry）、外形監視、サーバーの CPU・メモリ・ディスクの監視。</li>
+    <li>DB は毎日のスナップショットに加えて、変更ログによる任意時点への復元（PITR）を設定する。ストレージはバージョニングを有効にする。</li>
+    <li>復元手順を運用手順書に書き、公開前に一度、実際に復元して確かめる。バックアップの取得失敗はアラートで気づけるようにする。</li>
+  </ul>
+</section>
+
+<section id="s7">
+  <h2><span class="num">07</span>セキュリティ設計</h2>
+  <p class="lead-in">仕様で挙げられた対策を、どの層でどう実装するかを決めておきます。第1段階で作るのは認証・認可・監査・入力対策・レート制限までです。</p>
+  <ul class="sec">
+    <li><div><b>通信とパスワード</b><span>全ページ HTTPS のみ（HTTP はリダイレクト、HSTS）。パスワードは Argon2id でハッシュ化して保存し、平文・復元可能な形式では持たない。OAuth は認可コードフローに state と PKCE を付ける。</span></div></li>
+    <li><div><b>セッション</b><span>推測不能なトークンを httpOnly・Secure・SameSite=Lax の Cookie に置き、DB にはハッシュだけを保存。ログイン・ログアウトで発行・失効し、パスワード変更時は全端末を失効させる。</span></div></li>
+    <li><div><b>権限管理</b><span>すべての API で「誰が」だけでなく「そのデータの持ち主か・メンバーか・リーダーか・運営か」を判定する。担当領域の編集は担当者本人のみ、という規則はサービス層の一箇所にまとめてテストする。</span></div></li>
+    <li><div><b>CSRF・XSS・SQLインジェクション</b><span>状態を変えるリクエストは CSRF トークンと Origin の確認。出力は常にエスケープし、ユーザー由来の HTML は許可箇所以外通さない。CSP を設定してインラインスクリプトを許可しない。DB アクセスはプレースホルダ（ORM）のみで、文字列を連結しない。</span></div></li>
+    <li><div><b>入力の検証</b><span>すべての API 入口でスキーマ検証（例：Zod）を通す。ファイルは種類・サイズを検証し、ランダムな保存名で置く。</span></div></li>
+    <li><div><b>レート制限と不正ログイン対策</b><span>IP・ユーザー・用途ごとに回数制限。ログイン失敗が続いたら段階的に間隔を空け、一定回数でロックし、メールで通知する。不審なアクセスの検知は監査ログをもとに行う。</span></div></li>
+    <li><div><b>監査ログ</b><span>ログイン、権限変更、提出、統合、報酬の調整、退出・削除、通報の処理を追記のみで記録する（<code>audit_logs</code>）。</span></div></li>
+    <li><div><b>ユーザーコードの実行</b><span>提出されたコード・AI が生成したコードは、必ず検査してから隔離サンドボックスで実行する。ネットワークは遮断、CPU・メモリ・実行時間・書き込み容量・プロセス数に上限、実行ごとに新しい環境。本番の API と同じホストでは動かさない。生成AIの出力も同じ扱い。</span></div></li>
+    <li><div><b>バックアップと復元</b><span>毎日のスナップショット、PITR、ストレージのバージョニング、復元手順の確認（06章）。</span></div></li>
+    <li><div><b>通報・ブロック</b><span>ユーザーは通報でき、運営が処理する。ブロックすると相手からの表示・連絡・合流が止まる。</span></div></li>
+    <li><div><b>プライバシー</b><span>プロフィール・オンライン状態・現在地は、それぞれの公開設定に従って返す（絞り込みはサーバー側で行い、隠すデータをクライアントに送らない）。外部進捗ページはプロジェクトごとの合言葉で守り、ソースコードと個人情報を載せない。</span></div></li>
+    <li><div><b>決済</b><span>初期はテスト決済のみ。PayPay などの実決済は、事業者の規約、年齢制限、本人確認、法令の確認が済むまで導入しない。</span></div></li>
+  </ul>
+</section>
+
+<section id="s8">
+  <h2><span class="num">08</span>開発の進め方（10段階）</h2>
+  <p class="lead-in">仕様の開発順序に従います。各段階は「動かして確かめられる」状態で終わらせ、未実装のものを完成済みとは表示しません。</p>
+  <div class="table-wrap">
+    <table class="stack">
+      <thead>
+        <tr><th>段階</th><th>作るもの</th><th>完了の確認（動作）</th><th>状態</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-label="段階">第1段階</td>
+          <td data-label="作るもの">アカウント・DB・権限・セキュリティ</td>
+          <td data-label="完了の確認（動作）">登録・ログイン・OAuth・フレンド申請/承認/ブロック・権限の拒否がテストで通る</td>
+          <td data-label="状態"><span class="status st-next">設計確定・実装はこれから</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第2段階</td>
+          <td data-label="作るもの">3D仮想都市・施設・アバター・移動</td>
+          <td data-label="完了の確認（動作）">PCとスマホで入場し、施設を歩き、昼夜の切り替わりが全員同じになる</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第3段階</td>
+          <td data-label="作るもの">フレンド・チャット・通話</td>
+          <td data-label="完了の確認（動作）">2つの端末で都市内チャット、プロジェクト内チャット・音声・画面共有ができる</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第4段階</td>
+          <td data-label="作るもの">プロジェクト募集・チーム管理</td>
+          <td data-label="完了の確認（動作）">作成・公開範囲・人数変更・役職変更・参加ができる</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第5段階</td>
+          <td data-label="作るもの">個人専用仮想開発空間</td>
+          <td data-label="完了の確認（動作）">担当者以外は編集できず、コメント・提出・履歴の復元ができる</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第6段階</td>
+          <td data-label="作るもの">AIコード支援・提出・検査・接続統合</td>
+          <td data-label="完了の確認（動作）">提出→検査→修正依頼→1時間後の接続修正案→隔離テスト→統合、が一連で動く</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第7段階</td>
+          <td data-label="作るもの">リーダー管理画面・退出・復帰</td>
+          <td data-label="完了の確認（動作）">期限ジョブが通知・削除・48時間投票を正しく実行する</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第8段階</td>
+          <td data-label="作るもの">制作依頼・報酬・納品・評価</td>
+          <td data-label="完了の確認（動作）">依頼から報酬計算・異議・納品ZIP・30日保証・星評価まで通り切る</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第9段階</td>
+          <td data-label="作るもの">ショッピングモール・ポイント・外部連携</td>
+          <td data-label="完了の確認（動作）">ポイント付与と購入、イベント、改善提案、外部進捗ページが動く</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+        <tr>
+          <td data-label="段階">第10段階</td>
+          <td data-label="作るもの">負荷テスト・セキュリティテスト・公開</td>
+          <td data-label="完了の確認（動作）">同時接続試験、侵入の確認、バックアップからの復元訓練を通過する</td>
+          <td data-label="状態"><span class="status st-todo">未着手</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <b>いまの状態</b>
+    <p>この設計書は設計の提示であり、<b>動作する機能はまだありません</b>。第1段階の実装が次の作業です（10章）。</p>
+  </div>
+</section>
+
+<section id="s9">
+  <h2><span class="num">09</span>外部サービスの設定ガイド（初心者向け）</h2>
+  <p class="lead-in">どれも「アカウントを作る → 設定画面で値を取り出す → サーバーの <code>.env</code> ファイルに貼る」の繰り返しです。<code>.env</code> は GitHub に上げません。<b>値をブラウザ側のコードに書かない</b>のが原則です。</p>
+
+  <div class="setup">
+    <h3>GitHub（ソース管理）</h3>
+    <ol>
+      <li>github.com でアカウントを作り、<b>New repository</b> で <code>freedom-of-inaction</code> を作る（Private で開始）。</li>
+      <li>できたリポジトリの <b>Settings → Branches</b> で <code>main</code> を保護する（直接 push 不可・変更にレビュー必須）。</li>
+      <li>GitHub ログインも使う場合だけ、<b>Settings → Developer settings → OAuth Apps → New OAuth App</b>。Homepage URL にサイトの URL、Authorization callback URL に <code>https://（あなたのドメイン）/api/v1/auth/github/callback</code> を入れて、Client ID と Client Secret を控える。</li>
+    </ol>
+
+    <h3>サーバー・ドメイン・HTTPS</h3>
+    <ol>
+      <li>コンテナを動かせるホスティング（VPS やクラウドのコンテナサービス）を1つ用意する。開発中は手元の PC の <code>localhost</code> で十分。</li>
+      <li>独自ドメインを取って、A レコード（またはホスティングが示す値）をサーバーに向ける。</li>
+      <li>HTTPS はリバースプロキシ（Caddy など）で自動取得する。取得できたら、HTTP で入ったアクセスを HTTPS に転送する設定を入れる。</li>
+    </ol>
+
+    <h3>データベース・Redis・ファイル保存</h3>
+    <ol>
+      <li><b>PostgreSQL</b> — 管理型サービス（Supabase・Neon・RDS など）か Docker の postgres。接続 URL を <code>DATABASE_URL</code> に入れる。初回は <code>npm run db:migrate</code>（実装時に用意）でテーブルを作る。</li>
+      <li><b>Redis</b> — 管理型か Docker。共有用の URL を <code>REDIS_URL</code> に入れる。</li>
+      <li><b>S3 互換ストレージ</b> — 開発は Docker の MinIO、本番は Cloudflare R2 や AWS S3 など。バケットは非公開で作り、エンドポイント・バケット名・キーを <code>S3_*</code> に入れる。</li>
+    </ol>
+
+    <h3>OAuth ログイン（Google・GitHub・Discord・Apple）</h3>
+    <ol>
+      <li><b>Google</b> — Google Cloud Console でプロジェクトを作り、「OAuth 同意画面」を設定 → 「認証情報 → OAuth クライアント ID を作成（ウェブアプリ）」→ 承認済みリダイレクト URI に <code>https://（ドメイン）/api/v1/auth/google/callback</code> を追加 → クライアント ID とシークレットを控える。</li>
+      <li><b>Discord</b> — Discord Developer Portal → New Application → OAuth2 → Redirects に同じ形のコールバック URL を追加 → Client ID と Secret を控える。</li>
+      <li><b>GitHub</b> — 上の手順3で作った OAuth App の値を使う。</li>
+      <li><b>Apple</b> — Apple Developer Program（有料）に加入し、Identifiers で Services ID を作って Sign In with Apple を有効化、Key を作って <code>.p8</code> ファイルを安全に保管する。費用を抑えるなら、メール＋ほか3社で始めて後から追加でよい。</li>
+    </ol>
+
+    <h3>メール送信（確認メール・通知）</h3>
+    <ol>
+      <li>送信サービスのアカウントを作る（例：Resend、SendGrid、Amazon SES）。</li>
+      <li>送信元ドメインを登録し、画面に表示される SPF・DKIM の DNS レコードをドメインの設定に追加する。</li>
+      <li>SMTP のホスト・ポート・ユーザー・パスワードを <code>SMTP_*</code> に入れ、自分のアドレスにテスト送信して届くことを確かめる。</li>
+    </ol>
+
+    <h3>AI API（コード支援・検査・接続支援）</h3>
+    <ol>
+      <li>使う AI 事業者の管理画面で API キーを発行する。</li>
+      <li>サーバーの <code>.env</code> の <code>AI_API_KEY</code> にだけ置く。ブラウザや公開リポジトリには出さない。</li>
+      <li>呼び出しは必ずサーバー（AI ゲートウェイ）を通し、リクエストと結果を記録する。</li>
+    </ol>
+
+    <h3>監視</h3>
+    <ol>
+      <li>エラー監視（例：Sentry）のアカウントを作り、API サーバーの接続情報を設定する。最初はこれだけで十分。</li>
+      <li>公開後は外形監視（例：UptimeRobot）で <code>/api/v1/health</code> を見張る。</li>
+    </ol>
+
+    <h3>サーバーの <code>.env</code> に置くもの</h3>
+<pre><code>DATABASE_URL=postgres://user:pass@host:5432/freedom
+REDIS_URL=redis://host:6379
+S3_ENDPOINT=https://...        S3_BUCKET=...        S3_ACCESS_KEY=...   S3_SECRET_KEY=...
+SESSION_SECRET=（32バイト以上の乱数）
+GOOGLE_CLIENT_ID=...   GOOGLE_CLIENT_SECRET=...
+GITHUB_CLIENT_ID=...   GITHUB_CLIENT_SECRET=...
+DISCORD_CLIENT_ID=...  DISCORD_CLIENT_SECRET=...
+APPLE_CLIENT_ID=...    APPLE_TEAM_ID=...    APPLE_KEY_ID=...    APPLE_PRIVATE_KEY=...
+SMTP_HOST=...  SMTP_PORT=...  SMTP_USER=...  SMTP_PASS=...  MAIL_FROM=...
+AI_API_KEY=...
+SANDBOX_RUNNER_URL=http://runner:8080</code></pre>
+  </div>
+</section>
+
+<section id="s10">
+  <h2><span class="num">10</span>第1段階で作るもの</h2>
+  <p class="lead-in">まず「登録・ログイン・権限・セキュリティ」を、動く形で作ります。ここが土台になり、第2段階以降のすべてがこの上に載ります。</p>
+  <h3>この段階で作る範囲</h3>
+  <ul>
+    <li><b>DB</b> — 第1段階のテーブル（<code>users</code>・<code>oauth_accounts</code>・<code>sessions</code>・<code>friendships</code>・<code>blocks</code>・<code>notifications</code>・<code>point_transactions</code>・<code>audit_logs</code>）をマイグレーションで作成。</li>
+    <li><b>API</b> — メール登録・ログイン・ログアウト・セッション確認、OAuth 4社の開始と受け取り、プロフィール更新、フレンド申請・承認・解除、ブロック、公開設定の変更。</li>
+    <li><b>セキュリティ</b> — Argon2id、安全な Cookie、CSRF、入力検証、レート制限、ログイン失敗の抑制、監査ログ、担当者本人のみ許可する権限チェック。</li>
+    <li><b>画面</b> — 登録・ログイン・プロフィール・フレンド一覧の最小限の画面。CSS を付けた見本は後で、まず動作を優先。</li>
+  </ul>
+  <h3>完了の確認</h3>
+  <p>2つのアカウントで「登録 → ログイン → フレンド申請 → 承認 → ブロック → ブロックされた側は申請も閲覧も拒否される」を、自動テストで通します。他人のプロフィールを「自分のみ」にしたときに、別のアカウントから見えないことも合わせて確かめます。</p>
+  <h3>この段階では作らないもの</h3>
+  <p>3D都市、プロジェクト、開発空間、提出と検査、報酬、ショッピングモール、外部進捗ページ。設計は上の章にあり、第2段階以降で作ります。</p>
+</section>
+
+  </main>
+</div>
+
+<footer>
+  <p>「無為の自由」全体設計書 — 2026年12月22日版。仕様の全文と、添付された参考画像1枚（近未来のガラス張り都市・広い歩道・緑地・中央広場）から作成しました。個人開発空間の参考画像は添付が1枚のみだったため、「専用ブースとモニタープレビュー」の部分は仕様文をもとに設計しています。</p>
+</footer>
+
+</body>
+</html>
