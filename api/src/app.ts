@@ -93,7 +93,21 @@ export async function buildApp({ config, pool, webRoot, now }: BuildAppOptions):
     if (CSRF_EXEMPT.some((re) => re.test(routePath))) return;
     const origin = request.headers.origin;
     if (origin && origin !== config.APP_ORIGIN) {
-      throw forbidden('csrf_origin', '許可されていない送信元からのリクエストです');
+      // プレビュー用のリバースプロキシ経由では、転送されたホストと Origin が一致する。
+      // 同一ホスト（スキームを除く）からのリクエストは同じサイトからのものとして許可する。
+      let sameHost = false;
+      try {
+        const u = new URL(origin);
+        const forwarded = request.headers['x-forwarded-host'];
+        const forwardedHost = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+        const host = forwardedHost || request.headers.host;
+        sameHost = Boolean(host) && u.host === host;
+      } catch {
+        sameHost = false;
+      }
+      if (!sameHost) {
+        throw forbidden('csrf_origin', '許可されていない送信元からのリクエストです');
+      }
     }
     const cookieToken = request.cookies[CSRF_COOKIE];
     const headerToken = request.headers[CSRF_HEADER];
